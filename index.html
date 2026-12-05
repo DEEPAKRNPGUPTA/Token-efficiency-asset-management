@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LLM Token Economics – for Asset Managers | Deepak Gupta</title>
-  <meta name="description" content="Two worked examples in LLM economics, from reducing token usage in retail integration to evaluating AI infrastructure and licensing in asset management.">
+  <title>LLM Token Economics – Technical Guide | Deepak Gupta</title>
+  <meta name="description" content="A technical guide to reducing LLM token usage across SQL, application code, testing, and production.">
   <meta property="og:type" content="article">
-  <meta property="og:title" content="LLM Token Economics – for Asset Managers">
-  <meta property="og:description" content="See how to budget model calls, select a technology stack, and evaluate AI infrastructure and licensing against real workflow requirements.">
+  <meta property="og:title" content="LLM Token Economics – Technical Guide">
+  <meta property="og:description" content="A retail feed-monitoring example with a SQL query, a compact model payload, a test matrix, and a production token budget.">
   <meta name="author" content="Deepak Gupta">
   <style>
     :root { color-scheme: light dark; --bg: #f7f9fc; --ink: #16243a; --muted: #465872; --accent: #174c94; --line: #cad7e8; --panel: #eaf1fa; }
@@ -15,8 +15,53 @@
       :root { --bg: #0d1728; --ink: #edf3ff; --muted: #b5c5dd; --accent: #9cc7ff; --line: #364964; --panel: #172740; }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font: 1.07rem/1.7 system-ui, sans-serif; }
-    main { max-width: 52rem; margin: auto; padding: clamp(1.2rem, 5vw, 3rem); }
+    body {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100vh;
+      height: 100dvh;
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 1.07rem/1.7 system-ui, sans-serif;
+    }
+    main { overflow: auto; scrollbar-gutter: stable both-edges; }
+    main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .guide-width {
+      max-width: 52rem;
+      margin-inline: auto;
+      padding-inline: var(--guide-left-padding) clamp(1.2rem, 5vw, 3rem);
+    }
+    .guide-content { padding-block: clamp(1.2rem, 5vw, 3rem); }
+    .author-navigation {
+      padding: calc(.55rem + env(safe-area-inset-top)) 0 .55rem;
+      border-bottom: 1px solid var(--line);
+      background: var(--bg);
+    }
+    .author-navigation-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .6rem;
+    }
+    .contents-toggle {
+      display: grid;
+      place-items: center;
+      width: 2.75rem;
+      min-height: 44px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: .5rem;
+      background: var(--panel);
+      color: var(--accent);
+      font: inherit;
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+    .contents-toggle[hidden] { display: none; }
+    .contents-toggle:hover,
+    .contents-toggle[aria-expanded="true"] { border-color: var(--accent); }
+    .contents-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     header { padding: 1.25rem 0 1.5rem; border-bottom: 1px solid var(--line); }
     h1, h2 { line-height: 1.13; }
     h1 { margin: .4rem 0 1rem; font-size: clamp(2.5rem, 8vw, 4.8rem); letter-spacing: -.06em; }
@@ -24,25 +69,51 @@
     .intro { font-size: 1.2rem; max-width: 42rem; }
     .byline, caption { color: var(--muted); }
     .byline {
+      --profile-reach: 1.25rem;
+      position: relative;
+      isolation: isolate;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: .25rem 1rem;
       width: fit-content;
-      max-width: 100%;
-      margin: 1.35rem 0 .2rem;
+      max-width: calc(100% - var(--profile-reach));
+      margin: 0;
       padding: .7rem 1rem;
       border: 1px solid var(--line);
       border-inline-start: .3rem solid var(--accent);
       border-radius: .5rem;
-      background: var(--panel);
+      border-color: transparent;
       color: var(--ink);
+    }
+    .byline::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: -1px -1px -1px -.3rem;
+      border: 1px solid var(--line);
+      border-inline-start: .3rem solid var(--accent);
+      border-radius: inherit;
+      background: var(--panel);
+      pointer-events: none;
     }
     .byline strong { font-weight: 700; }
     .byline a { font-weight: 650; }
+    @media (max-width: 30rem) {
+      .byline { --profile-reach: .75rem; gap: .15rem .7rem; padding: .5rem .65rem; font-size: .94rem; }
+    }
     a { color: var(--accent); text-underline-offset: .2em; }
-    nav { padding: .75rem 0; border-bottom: 1px solid var(--line); }
-    nav ul { display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; list-style: none; padding: 0; }
+    .article-contents {
+      max-height: min(40dvh, 18rem);
+      overflow-y: auto;
+      margin-top: .55rem;
+      padding: .25rem .65rem;
+      border: 1px solid var(--line);
+      border-radius: .5rem;
+      background: var(--panel);
+    }
+    .article-contents ul { list-style: none; margin: 0; padding: 0; }
+    .article-contents a { display: block; padding: .35rem .3rem; }
     li + li { margin-top: .35rem; }
     nav li + li { margin-top: 0; }
     .table-wrap { overflow-x: auto; }
@@ -55,44 +126,213 @@
     code { font-size: .94em; }
     footer { margin-top: 2rem; border-top: 1px solid var(--line); }
   </style>
+
+  <style>
+    :root {
+      --guide-left-padding: clamp(1.2rem, 5vw, 3rem);
+      --research-tab-bg: #e2eefb;
+      --research-tab-border: #b7cde5;
+      --research-tab-ink: #214664;
+      --research-pulse-bg: #c4f3ee;
+      --research-pulse-border: #8dcfc7;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --research-tab-bg: #bed7ed;
+        --research-tab-border: #a7c2db;
+        --research-pulse-bg: #aee4df;
+        --research-pulse-border: #88c6bf;
+      }
+    }
+    .research { margin-top: 3.75rem; padding-top: 2rem; border-top: 1px solid var(--line); scroll-margin-top: 1rem; }
+    .research-jump {
+      position: fixed;
+      z-index: 2;
+      left: calc(max(0px, (100% - 52rem) / 2) + var(--guide-left-padding) - 3.1rem);
+      top: 50%;
+      writing-mode: vertical-rl;
+      transform: translateY(-50%) rotate(180deg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.6rem;
+      min-height: 44px;
+      padding: .9rem .35rem;
+      border: 1px solid var(--research-tab-border);
+      border-radius: .65rem;
+      background: var(--research-tab-bg);
+      color: var(--research-tab-ink);
+      box-shadow: 0 .1rem .35rem rgb(0 0 0 / .12);
+      font-size: .95rem;
+      font-weight: 650;
+      line-height: 1.25;
+      text-align: center;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .research-jump:hover { text-decoration: underline; }
+    .research-jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    @media (prefers-reduced-motion: no-preference) {
+      .byline.attention-active::before { animation: author-bar-stretch 1.6s ease-in-out; }
+      .byline.attention-active .profile-link { animation: profile-peek 1.6s ease-in-out; }
+      .research-jump.attention-active { animation: research-pop .85s ease-in-out; }
+    }
+    @keyframes author-bar-stretch {
+      0%, 100% { inset-inline-end: -1px; }
+      35%, 58% { inset-inline-end: calc(-1px - var(--profile-extension, var(--profile-reach))); }
+    }
+    @keyframes profile-peek {
+      0%, 100% { transform: translateX(0) scaleX(1); }
+      35%, 58% {
+        transform: translateX(var(--profile-extension, var(--profile-reach))) scaleX(1.06);
+      }
+    }
+    @keyframes research-pop {
+      0%, 100% {
+        transform: translateY(-50%) rotate(180deg) scale(1);
+        background-color: var(--research-tab-bg);
+        border-color: var(--research-tab-border);
+      }
+      42% {
+        transform: translateY(-50%) rotate(180deg) scale(1.10);
+        background-color: var(--research-pulse-bg);
+        border-color: var(--research-pulse-border);
+      }
+    }
+    @media (max-width: 56rem) {
+      :root { --guide-left-padding: calc(3.55rem + env(safe-area-inset-left)); }
+    }
+    .research-header { border-bottom: 0; padding: 0; }
+    .research .research-title { font-size: clamp(2rem, 6vw, 3.55rem); letter-spacing: -.05em; margin: .45rem 0 .85rem; max-width: 19ch; }
+    .research-meta, .research-note { color: var(--muted); font-size: .94rem; }
+    .research-note { margin-bottom: 0; }
+    .research-intro { max-width: 46rem; font-size: 1.12rem; }
+    .research .research-snapshot { margin: 1.5rem 0 2rem; padding: clamp(1rem, 3vw, 1.45rem); border: 1px solid var(--line); border-radius: .8rem; background: var(--panel); }
+    .research-snapshot h3 { margin: 0 0 .5rem; }
+    .research-snapshot dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .85rem; margin: 1rem 0; }
+    .research-snapshot dl div { background: var(--bg); border: 1px solid var(--line); border-radius: .55rem; padding: .8rem; }
+    .research-snapshot dt { font-size: .9rem; color: var(--muted); }
+    .research-snapshot dd { margin: 0; color: var(--accent); font-weight: 720; font-size: 1.45rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+    .research .research-links { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; margin: 1rem 0; }
+    .research details { border: 1px solid var(--line); background: var(--bg); border-radius: .55rem; margin: .65rem 0; }
+    .research details[open] { border-color: var(--accent); }
+    .research summary { cursor: pointer; padding: .85rem 1rem; font-weight: 680; line-height: 1.45; }
+    .research summary::marker { color: var(--accent); }
+    .research summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .research .research-body { padding: 0 clamp(.85rem, 3vw, 1.2rem) .85rem; overflow-wrap: anywhere; }
+    .research .research-body h4 { margin: 1.5rem 0 .55rem; }
+    .research .research-body pre { overflow-wrap: normal; }
+    .research .table-wrap { border: 1px solid var(--line); border-radius: .45rem; }
+    .research .table-wrap:focus-visible { outline: 2px solid var(--accent); }
+    .research .table-wrap table { min-width: 34rem; }
+    .research .table-wrap td { min-width: 5rem; }
+    .research .table-wrap th { hyphens: auto; }
+    .research .table-wrap tbody tr:last-child td { border-bottom: 0; }
+  </style>
 </head>
 <body>
-<main>
-<article>
-<header>
-  <h1>LLM Token Economics – for Asset Managers</h1>
-  <p class="intro">How to design token-efficient workflows and evaluate what they cost to run. Two worked examples cover retail integration and asset management.</p>
-  <p class="byline">
-    <strong>Deepak Gupta</strong>
-    <a href="https://deepakrnpgupta.github.io/MeGitHub/">Public Works</a>
-    <a href="https://deepakrnpgupta.github.io/profile/">My Profile</a>
-  </p>
+<header class="author-navigation">
+  <div class="guide-width">
+    <div class="author-navigation-row">
+      <p class="byline">
+        <strong>Deepak Gupta</strong>
+        <a href="https://deepakrnpgupta.github.io/MeGitHub/">Public Works</a>
+        <a class="profile-link" href="https://deepakrnpgupta.github.io/profile/">My Profile</a>
+      </p>
+      <button class="contents-toggle" type="button" aria-label="Article contents" aria-controls="article-contents" aria-expanded="true" title="Article contents" hidden><span aria-hidden="true">☰</span></button>
+    </div>
+    <nav class="article-contents" id="article-contents" aria-label="Article contents">
+      <ul>
+        <li><a href="#technical">Worked example</a></li>
+        <li><a href="#sql">SQL</a></li>
+        <li><a href="#application">Application code</a></li>
+        <li><a href="#testing">Testing</a></li>
+        <li><a href="#production">Production</a></li>
+        <li><a href="#token-budget">Token budget</a></li>
+        <li><a href="#fund-efficiency-research">Fund report research</a></li>
+      </ul>
+    </nav>
+  </div>
 </header>
-<nav aria-label="Article contents">
-  <ul>
-    <li><a href="#technical">Technical example</a></li>
-    <li><a href="#asset-management">Asset management example</a></li>
-    <li><a href="#measure">Token usage</a></li>
-    <li><a href="#context">Context design</a></li>
-    <li><a href="#workflow">Model and agent budgets</a></li>
-    <li><a href="#stacks">Technology choices</a></li>
-    <li><a href="#delivery">Git, Copilot, and CI</a></li>
-    <li><a href="#buy">Infrastructure and licensing</a></li>
-    <li><a href="#evaluate">Evaluation</a></li>
-  </ul>
-</nav>
+<a class="research-jump" href="#fund-efficiency-research">Fund report research</a>
+<main tabindex="0" aria-labelledby="guide-title">
+<div class="guide-width guide-content">
+<header>
+  <h1 id="guide-title">LLM Token Economics – Technical Guide</h1>
+  <p class="intro">A retail feed-monitoring example that follows the same incident from SQL and application code through testing and production.</p>
+</header>
+<article aria-labelledby="guide-title">
 
-<h2 id="measure">Measure the entire request</h2>
-<p>A token is a unit the model processes. One word may split into several tokens, and the count depends on the model’s tokenizer. Measure the assembled request, including instructions, relevant history, retrieved excerpts, tool definitions, and tool results. Use a local tokenizer to estimate plain text or a provider’s request-counting endpoint where available. Record the usage the API actually reports after each call.</p>
-<p>Track input, cached input, and output separately according to your provider’s usage fields. On OpenAI reasoning models, internal reasoning is included in reported output usage. A short visible answer can therefore have a substantially larger output count. Use the provider’s billing categories when calculating cost, including separately priced cache writes where applicable. <a href="https://developers.openai.com/api/docs/guides/token-counting">OpenAI token-counting guide</a>.</p>
+<h2 id="technical">Worked example · Retail feed monitoring</h2>
+<p>A team expects 120 files from a sender category on a monitored path in a 15-minute window. It observes 34 unique production arrivals. A smoke-test file also arrives. The test confirms that its file reached the destination at that time. The live counts show reduced production traffic. The operator needs both facts to decide what to investigate next.</p>
+<p>Keep expected schedules, counts, and exception decisions in the application. Call the model when an exception needs a brief that combines the recorded evidence with an approved runbook.</p>
 
-<h2 id="technical">Technical example · Retail feed monitoring</h2>
-<p>A retail integration team monitors file arrivals by sender category and path. A scheduled job, stream processor, or database query compares volume and arrival frequency with the expected pattern. A received smoke-test file confirms that the test reached the destination at that time. The production arrival counts and timing show whether the live traffic pattern met expectations.</p>
-<p>When observed traffic falls below the threshold, send the model the affected path, time window, expected and observed counts, latest smoke-test status, and the relevant runbook excerpt. For example, if the application observed 34 of 120 expected files and received a smoke-test file during that window, the model can describe both facts and point the operator to the next runbook check. The cause stays open until there is evidence for it.</p>
-<p>Build the pilot with the job scheduler, language, and data store your team already operates. Add a model API or inference endpoint for drafting the brief, and add document retrieval when the runbook corpus needs search. Test normal traffic, reduced volume despite a successful smoke test, missing test files, and incomplete evidence.</p>
-<div class="table-wrap" role="region" aria-label="Retail feed monitoring token budget" tabindex="0">
+<h2 id="sql">Use SQL to assemble the evidence</h2>
+<p>The example uses <code>expected_windows</code> for expected counts and <code>feed_events</code> for observed arrivals. Assume that the expected table has one row per sender category, path, and window. Event rows have a stable logical <code>file_id</code> for production files, so repeated notifications for the same file count once. The report should run once the configured grace period has elapsed. Handle arrivals after the reporting cutoff in a subsequent reconciliation pass.</p>
+<pre><code>WITH arrivals AS (
+  SELECT sender_category, path_id,
+    COUNT(DISTINCT CASE WHEN event_kind = 'production'
+                        THEN file_id END) AS observed_files,
+    MAX(CASE WHEN event_kind = 'smoke_test'
+             THEN received_at_utc END) AS smoke_test_at_utc
+  FROM feed_events
+  WHERE received_at_utc &gt;= :window_start_utc
+    AND received_at_utc &lt; :window_end_utc
+  GROUP BY sender_category, path_id
+)
+SELECT e.sender_category, e.path_id, e.expected_files,
+       COALESCE(a.observed_files, 0) AS observed_files,
+       a.smoke_test_at_utc
+FROM expected_windows AS e
+LEFT JOIN arrivals AS a
+  ON a.sender_category = e.sender_category
+ AND a.path_id = e.path_id
+WHERE e.window_start_utc = :window_start_utc
+  AND e.window_end_utc = :window_end_utc;</code></pre>
+<p>The half-open time range keeps a boundary event in a single window. The left join keeps paths with an expected schedule and zero observed files. This query measures volume and the latest smoke test within the window. If arrival gaps matter, compute them from the deduplicated event timeline and include the gap metric in the exception record. For smoke tests sent on a different cadence, compare their last arrival with their own schedule.</p>
+
+<h2 id="application">Build a small application contract around the model</h2>
+<p>Use approved thresholds to classify each window. Calculate the counts, classify the window, and store the outcome before deciding whether to call the model. Call it for alerts that benefit from an explanation. A healthy window can be recorded without a model call.</p>
+<p>Send only the relevant facts and runbook text. If the caller needs a structured response, request fields such as <code>summary</code>, <code>next_check</code>, and <code>evidence_refs</code>. Validate the schema and check that any cited evidence references came from the request. Render counts and status from the application’s incident record so operators can always see the authoritative figures.</p>
+<pre><code>{
+  "sender_category": "Store POS",
+  "path_id": "pos-ingest",
+  "window_utc": "09:00–09:15",
+  "expected_files": 120,
+  "observed_files": 34,
+  "smoke_test_at_utc": "09:12",
+  "evidence_ref": "window-pos-ingest-0900",
+  "runbook_section": "POS-07"
+}</code></pre>
+<p>The model request can include a short approved excerpt from the named runbook section. If that evidence is missing, the brief should identify the gap and leave the cause open.</p>
+
+<h2 id="testing">Test the data, the workflow, and the brief</h2>
+<div class="table-wrap" role="region" aria-label="Feed monitoring test matrix" tabindex="0">
 <table>
-  <caption>Illustrative input budget per model call</caption>
+  <thead><tr><th scope="col">Scenario</th><th scope="col">Expected behavior</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Healthy traffic</th><td>Record the window and confirm no model call is made.</td></tr>
+    <tr><th scope="row">34 of 120 files with a successful smoke test</th><td>Preserve both facts. Report reduced live traffic and cite the relevant evidence.</td></tr>
+    <tr><th scope="row">Duplicate event or a boundary arrival</th><td>Count each logical production file once per window. Include an event at the window end in the next window.</td></tr>
+    <tr><th scope="row">Missing smoke test</th><td>Evaluate the test against its own expected schedule and record its status separately.</td></tr>
+    <tr><th scope="row">Missing evidence, timeout, or invalid output</th><td>Show the application-generated incident facts and record why the draft was unavailable.</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Use repeatable fixtures for the query and application rules. In model evaluations, assess whether the brief gives the right status, cites the right runbook section, and avoids unsupported causes. Version prompts, schemas, and test cases in Git. GitHub Copilot can help draft fixtures and test code. Run deterministic tests on pull requests and evaluate model changes on a fixed set of cases through CI. <a href="https://docs.github.com/en/copilot/get-started/about-github-copilot">GitHub Copilot</a> · <a href="https://docs.github.com/en/actions/get-started/understand-github-actions">GitHub Actions</a>.</p>
+
+<h2 id="production">Keep production reliable when the model call fails</h2>
+<ul>
+  <li><strong>Bound retries and duplicate work.</strong> Use a stable incident ID, persist the processing outcome, and reuse a completed brief when the evidence version matches. Give model calls a timeout and a retry limit.</li>
+  <li><strong>Make the incident available either way.</strong> When the model times out, service capacity is exhausted, or the output fails validation, display the structured facts. Operators can act on the incident while the draft is unavailable.</li>
+  <li><strong>Use a stack the team can operate.</strong> A database or batch pipeline provides facts. Python, Java, .NET, or another application stack applies the rules. A hosted or private model endpoint drafts the brief. Add search if test results show that retrieving runbook excerpts improves the answers.</li>
+  <li><strong>Measure by incident and workflow.</strong> Capture prompt and model versions, actual token usage, retries, and p95 latency. Use the provider’s usage fields to track cached input and output correctly. Track the percentage of briefs accepted by operators and the amount of review work. <a href="https://developers.openai.com/api/docs/guides/token-counting">API token usage example</a> · <a href="https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-metrics/">OpenTelemetry GenAI metrics</a>.</li>
+</ul>
+
+<h2 id="token-budget">Compare the token budget and the outcome</h2>
+<div class="table-wrap" role="region" aria-label="Input token budget" tabindex="0">
+<table>
+  <caption>Illustrative input token counts per model call</caption>
   <thead><tr><th scope="col">Input component</th><th scope="col">Baseline</th><th scope="col">Revised</th></tr></thead>
   <tbody>
     <tr><th scope="row">Instructions and schema</th><td>600</td><td>600</td></tr>
@@ -100,99 +340,848 @@
     <tr><th scope="row">Activity records or exception summary</th><td>5,200</td><td>400</td></tr>
     <tr><th scope="row">Runbook context</th><td>1,200</td><td>800</td></tr>
   </tbody>
-  <tfoot><tr><th scope="row">Total input tokens</th><td>8,000</td><td>2,000</td></tr></tfoot>
+  <tfoot><tr><th scope="row">Total</th><td>8,000</td><td>2,000</td></tr></tfoot>
 </table>
 </div>
-<p>At the same call volume, this example reduces input tokens by 75%. Compare cost per accepted incident brief and the approval rate before and after the change. Include any extra calls for retries and escalations.</p>
-<p><a href="#context">Continue to context design</a> · <a href="#stacks">Compare technology stacks</a></p>
-
-<h2 id="asset-management">Asset management example · Portfolio reconciliation</h2>
-<p>Before approving another AI platform, ask what one completed workflow will cost when it runs every day. For an asset manager, that could be a reconciled exception brief that operations reviews each morning. That outcome gives the COO, CIO, and procurement team a common way to evaluate model consumption, software entitlements, and infrastructure capacity.</p>
-<p><a href="#buy">Compare infrastructure and licensing options</a> · <a href="#evaluate">Measure cost per approved brief</a></p>
-<p>Imagine an operations team comparing internal holdings with a custodian file. A reconciliation job or existing data pipeline matches records, applies the team’s approved tolerances, calculates the differences, and flags late files. A model receives the unresolved exceptions, source references, and the relevant runbook section. It drafts a brief that the operations team reviews before taking action.</p>
-<p>This illustrative record contains the evidence for one exception. The same calculation can be applied in code across a full batch.</p>
-<pre><code>{
-  "as_of_date": "2026-11-30",
-  "portfolio_id": "DEMO-01",
-  "holding_id": "DEMO-SEC-17",
-  "internal_units": 125000,
-  "custodian_units": 124600,
-  "difference_units": 400,
-  "source_refs": ["internal-batch-017", "custodian-batch-022"],
-  "runbook_section": "RECON-04"
-}</code></pre>
-<p>The brief can say that the internal record shows 400 more units than the custodian record and point the analyst to both batches. If the records show different cut-off times, the analyst can investigate whether timing explains the difference. The model should leave the cause open until the evidence establishes it.</p>
-<div class="table-wrap" role="region" aria-label="Example token budget" tabindex="0">
-<table>
-  <caption>Illustrative input budget per model request</caption>
-  <thead><tr><th scope="col">Input component</th><th scope="col">Baseline</th><th scope="col">Revised</th></tr></thead>
-  <tbody>
-    <tr><th scope="row">Instructions and schema</th><td>700</td><td>700</td></tr>
-    <tr><th scope="row">Operator question and recent history</th><td>1,300</td><td>300</td></tr>
-    <tr><th scope="row">Raw records or exception summary</th><td>8,000</td><td>500</td></tr>
-    <tr><th scope="row">Runbook context</th><td>2,000</td><td>1,000</td></tr>
-  </tbody>
-  <tfoot><tr><th scope="row">Total input tokens</th><td>12,000</td><td>2,500</td></tr></tfoot>
-</table>
-</div>
-<aside><strong>At 3,000 model calls per month</strong>, the input total drops from 36 million to 7.5 million tokens, a reduction of about 79%. The figures illustrate the calculation. Actual spending depends on model rates, cache usage, output, retrieval, and tool calls.</aside>
-
-<h2 id="context">Select evidence before assembling the prompt</h2>
-<ul>
-  <li><strong>Compute structured facts upstream.</strong> Use a database query, data pipeline, or application code to calculate balances, differences, and exceptions before calling the model. Send identifiers and the relevant time range so the output can be traced back to its evidence.</li>
-  <li><strong>Retrieve sections for document questions.</strong> Start with keyword search for exact runbook IDs or error codes. Add semantic retrieval where users phrase the same issue in many ways. Filter by metadata, deduplicate results, and size the evidence by token budget. Test reranking when the first results miss relevant sections. <a href="https://developers.openai.com/api/docs/guides/retrieval">OpenAI retrieval guide</a>.</li>
-  <li><strong>Keep conversation state compact.</strong> Store workflow state separately. Carry forward decisions, open questions, and evidence identifiers. Preserve exact wording for facts or constraints that the next step must interpret precisely.</li>
-  <li><strong>Reuse stable prompt prefixes.</strong> For APIs that cache matching prefixes, place reusable instructions and schemas early, followed by the changing evidence. Monitor cache hits and write charges. Caching can reduce input processing time and the rate paid for eligible input. Context trimming reduces the number of tokens sent. <a href="https://developers.openai.com/api/docs/guides/prompt-caching">OpenAI prompt caching</a> · <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Anthropic prompt caching</a>.</li>
-</ul>
-
-<h2 id="workflow">Budget the task across calls</h2>
-<p>Start with a smaller model for routine classification, extraction, or summaries if it passes your evaluation set. Escalate when there is a specific reason, such as conflicting sources that warrant deeper analysis. Fetch missing evidence when the required facts are absent. Track escalation and retry rates because they can outweigh savings on the first call.</p>
-<p>For a workflow with tools, define maximum calls, retries, and output per tool. Return a summary and a reference when a tool produces a large result. Fetch the original details only when a subsequent decision needs them. Define what the workflow returns when it reaches its budget, such as the facts it verified and the evidence still missing. For reasoning models, allow headroom for internal reasoning and handle incomplete responses explicitly. <a href="https://developers.openai.com/api/docs/guides/reasoning">OpenAI reasoning guide</a>.</p>
-
-<h2 id="stacks">Choose technology by what the workflow needs</h2>
-<p>A useful starting combination is an existing data pipeline, a model endpoint for drafting, Git for version control, continuous integration for tests, and usage telemetry. Add search when the model needs to find evidence in a document collection.</p>
-<div class="table-wrap" role="region" aria-label="Technology choices by workflow need" tabindex="0">
-<table>
-  <thead><tr><th scope="col">Workflow need</th><th scope="col">Portable starting point</th><th scope="col">Examples</th></tr></thead>
-  <tbody>
-    <tr><th scope="row">Collect and calculate facts</th><td>Use the existing database, warehouse, scheduled worker, or data pipeline. Produce a small record with counts, thresholds, and source references.</td><td>SQL Server or PostgreSQL, a Python or Java worker, or an existing .NET service.</td></tr>
-    <tr><th scope="row">Find evidence</th><td>Start with exact identifiers or keyword search. Add semantic retrieval if it improves results on your evaluation set.</td><td>Database full-text search, PostgreSQL with pgvector, or a managed search service. <a href="https://github.com/pgvector/pgvector#hybrid-search">pgvector hybrid search</a>.</td></tr>
-    <tr><th scope="row">Draft the brief</th><td>Call an approved model endpoint through a small application interface. Set timeouts and per-task limits, and validate the returned fields.</td><td>A hosted model API, a private endpoint, or self-hosted inference.</td></tr>
-    <tr><th scope="row">Measure usage and reliability</th><td>Capture provider usage, call counts, latency, and review outcomes by workflow. Tag runs with the prompt and model versions used.</td><td>Application metrics, provider usage exports, or OpenTelemetry. <a href="https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-metrics/">OpenTelemetry GenAI conventions</a>.</td></tr>
-  </tbody>
-</table>
-</div>
-
-<h2 id="delivery">Build and evaluate changes with Git, Copilot, and CI</h2>
-<ol>
-  <li><strong>Version the workflow in Git.</strong> Keep application code, prompt templates, tool schemas, and evaluation cases together. Use synthetic or approved test fixtures so reviewers can reproduce results without relying on production holdings or feed files. <a href="https://git-scm.com/docs/git">Git documentation</a>.</li>
-  <li><strong>Use GitHub Copilot where it speeds up development.</strong> Ask it to draft parsers, test cases, and usage instrumentation. Keep changes small enough to review. Give the coding assistant the relevant files or issue context and verify the generated code against the workflow’s acceptance criteria. <a href="https://docs.github.com/en/copilot/get-started/about-github-copilot">GitHub Copilot documentation</a>.</li>
-  <li><strong>Run checks in CI.</strong> Use GitHub Actions or your existing CI platform to check parsing, reconciliation rules, and output schemas on each pull request. Run a bounded model evaluation on changes to prompts, retrieval, or routing. Compare it with the previous version on the same fixtures and check accepted briefs, input and output usage, and retries. <a href="https://docs.github.com/en/actions/get-started/understand-github-actions">GitHub Actions documentation</a>.</li>
-  <li><strong>Compare development and runtime costs.</strong> Track Copilot seats or other developer-tool charges and CI execution in the delivery budget. Track model calls, hosting or reserved capacity, retrieval, and human review in the workflow budget. When comparing complete options, allocate shared costs consistently and avoid counting the same charge twice.</li>
-</ol>
-
-<h2 id="buy">Compare infrastructure and licensing on the same workload</h2>
-<p>Use one pilot to compare the available commercial models. Estimate normal and month-end volumes, peak concurrency, and expected service hours. Run those assumptions through each quote at the same quality, latency, and operational control targets. Some contracts combine seats, consumption, and minimum commitments. Price the combination actually offered.</p>
-<div class="table-wrap" role="region" aria-label="Infrastructure and licensing decision" tabindex="0">
-<table>
-  <thead><tr><th scope="col">Buying option</th><th scope="col">What to measure in the pilot</th><th scope="col">What to check before committing</th></tr></thead>
-  <tbody>
-    <tr><th scope="row">Per-seat software</th><td>Active users, workflows completed per paid seat, and usage by team.</td><td>Whether automation and API usage are included, how seats can be reassigned, and capacity to reduce the seat count at renewal.</td></tr>
-    <tr><th scope="row">Metered API</th><td>Calls and actual spend per workflow, cache usage, retries, and normal versus peak demand.</td><td>Billable dimensions, rate limits, included allowances, and overage pricing.</td></tr>
-    <tr><th scope="row">Reserved or dedicated capacity</th><td>Sustained utilization, throughput, and tail latency at month-end or other peak periods.</td><td>Minimum commitments, overflow arrangements, and flexibility to resize or switch models.</td></tr>
-    <tr><th scope="row">Private or self-hosted deployment</th><td>Capacity utilization, operational effort, recovery testing, and the support burden.</td><td>Compute, redundancy, patching, model and software license rights, and support costs.</td></tr>
-  </tbody>
-</table>
-</div>
-<p>For each option, document approvals for data handling, retention, access controls, and traceability. Ask whether usage can be attributed to the relevant business unit or workflow. Include implementation, monitoring, and the human review that the workflow still requires in the cost comparison. <a href="https://www.finops.org/framework/capabilities/licensing-saas/">FinOps Foundation guidance on licensing and SaaS</a>.</p>
-
-<h2 id="evaluate">Evaluate cost per approved brief</h2>
-<p>Compare the baseline and revised workflow on the same set of cases. Include matching holdings, genuine reconciliation breaks, late files, and conflicting records. Define approval up front. A reviewer should be able to verify the portfolio, date, difference, and source records. If the evidence is incomplete, the brief should say what is needed to close the exception.</p>
-<p>Record token usage by workflow stage, tool calls, retries, escalation rate, and latency. Include model, retrieval, tools, allocated license and hosting costs, and analyst review. Divide the total cost across all attempts by the number of briefs that pass review. Compare that with the existing manual process using the same approval rules. Track that figure alongside the overall success rate and p95 latency so a change in quality or responsiveness remains visible.</p>
-<footer><p>Repeat the same evaluation when you change the model, retrieval settings, or commercial plan. A pilot gives procurement evidence to take into negotiations and gives operations a baseline to check again at renewal.</p>
-  <p><a href="https://deepakrnpgupta.github.io/Token-efficiency-Technical/">Read the companion technical guide</a>.</p>
+<aside><strong>75% fewer input tokens per call in this example.</strong> This calculation holds call volume constant and excludes output, retries, caching, and infrastructure charges.</aside>
+<p>After trimming the request, measure whether prompt caching helps with stable instructions and schemas. Use a smaller model for routine briefs if it passes the same acceptance cases, and escalate when there is a defined reason, such as conflicting evidence. Track all calls, including escalations, in the cost per accepted brief. <a href="https://developers.openai.com/api/docs/guides/prompt-caching">Prompt caching example</a>.</p>
+<footer>
+  <p><a href="https://deepakrnpgupta.github.io/Token-efficiency-asset-management">Read the companion article for asset managers</a>.</p>
 </footer>
 </article>
+<article id="fund-efficiency-research" class="research" aria-labelledby="fund-research-title">
+  <header class="research-header">
+    <p class="research-meta">Engineering research track · Tokens project · 6 December 2026</p>
+    <h2 class="research-title" id="fund-research-title">Token efficiency in LLM applications, RAG, and agents</h2>
+  </header>
+
+  <p class="research-intro">A fund analyst asks, “What changed in this fund since the previous report?” The benchmark follows the same request from raw context to a cited answer and shows where a cheaper request can hide a material change.</p>
+  <div class="research-links">
+    <a href="#fund-research-full">Read the full report</a>
+  </div>
+  <div class="research-snapshot">
+    <h3>Alder Fund benchmark at a glance</h3>
+    <dl>
+      <div><dt>Baseline input</dt><dd>5,823 tokens</dd></div>
+      <div><dt>Redemption notice</dt><dd>30 → 60 days</dd></div>
+      <div><dt>Accepted, top-four retrieval</dt><dd>12 / 18</dd></div>
+    </dl>
+    <p>Reserving evidence from both reporting periods for material sections restored acceptance to 18 of 18 warm-target tasks. The top-four cutoff had removed the liquidity change.</p>
+    <p class="research-note">Offline benchmark. Token counts, cache behavior, latency, and inference costs are illustrative.</p>
+  </div>
+  <h3 id="fund-research-full">Full engineering report</h3>
+  <details id="fund-research-1">
+    <summary>1. Request inventory and baseline</summary>
+    <div class="research-body">
+<p>A fictional analyst asks <strong>“What changed in this fund since the previous report?”</strong> The application resolves Alder Fund and the immutable versions of its current and previous reports. The baseline makes one model call with a long policy appendix, the recent thread, unfiltered retrieval from several funds, six tool definitions, an earlier tool result with diagnostics, and a strict output schema. An early trace marker varies by request. The model is OpenAI <code>gpt-5.4-mini-2026-03-17</code>, Standard, <code>POST /v1/responses</code>, reasoning effort <code>none</code>, with a 600-token output budget.</p>
+<div class="table-wrap" role="region" aria-label="Research table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th scope="col">Component in the Alder baseline</th>
+<th scope="col">Example</th>
+<th style="text-align: right;">Synthetic token proxy</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>System role</td>
+<td>Asset-management analyst assistant and evidence restriction</td>
+<td style="text-align: right;">13</td>
+</tr>
+<tr class="even">
+<td>Developer instructions and appendix</td>
+<td>Compare both periods, include material footnotes, cite sources, handle conflict and missing data</td>
+<td style="text-align: right;">2,163</td>
+</tr>
+<tr class="odd">
+<td>User question</td>
+<td>Exact question above</td>
+<td style="text-align: right;">10</td>
+</tr>
+<tr class="even">
+<td>Prior conversation</td>
+<td>Review preferences and earlier discussion</td>
+<td style="text-align: right;">297</td>
+</tr>
+<tr class="odd">
+<td>Retrieved evidence</td>
+<td>Target report passages, fee lines, other-fund passages and duplicates</td>
+<td style="text-align: right;">2,150</td>
+</tr>
+<tr class="even">
+<td>Tool definitions</td>
+<td>Six function names, descriptions and parameters</td>
+<td style="text-align: right;">565</td>
+</tr>
+<tr class="odd">
+<td>Prior tool result</td>
+<td>Report bundle versions plus debug records</td>
+<td style="text-align: right;">346</td>
+</tr>
+<tr class="even">
+<td>Output schema</td>
+<td>Status and change records</td>
+<td style="text-align: right;">199</td>
+</tr>
+<tr class="odd">
+<td>Assembly allowance</td>
+<td>Simulator's allowance for message wrappers, metadata and related overhead</td>
+<td style="text-align: right;">80</td>
+</tr>
+<tr class="even">
+<td><strong>Total input</strong></td>
+<td><strong>One inference attempt</strong></td>
+<td style="text-align: right;"><strong>5,823</strong></td>
+</tr>
+<tr class="odd">
+<td>Generated output</td>
+<td>Three change records and their citations</td>
+<td style="text-align: right;">175</td>
+</tr>
+<tr class="even">
+<td>Reasoning output</td>
+<td>Configured off in this experiment, record actual usage in live trials</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td><strong>Estimated cold inference cost</strong></td>
+<td><code>(5,823 × $0.75 + 175 × $4.50) / 1,000,000</code></td>
+<td style="text-align: right;"><strong>$0.00515475</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The first eight numbers are deterministic lexical proxies, not tokenizer output. The allowance is an explicit simulator assumption. For a real baseline, capture the assembled request version, API response usage, model snapshot and endpoint, service tier, end-to-end and model-call timing, validation result and billable attempts. Use safe metadata and hashes in logs. Collect separate samples for ordinary, missing, conflicting, unauthorized and unusually large source sets. The baseline latency and estimates in §8 are illustrative.</p>
+<h4 id="what-the-answer-must-preserve">What the answer must preserve</h4>
+<div class="table-wrap" role="region" aria-label="Research table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th scope="col">Alder fact</th>
+<th scope="col">Previous report</th>
+<th scope="col">Current report</th>
+<th scope="col">Required source pair</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Net asset value</td>
+<td>USD 120m</td>
+<td>USD 126m</td>
+<td><code>ALDER:previous:nav</code>, <code>ALDER:current:nav</code></td>
+</tr>
+<tr class="even">
+<td>Equity weight</td>
+<td>42%</td>
+<td>47%</td>
+<td><code>ALDER:previous:equity_weight</code>, <code>ALDER:current:equity_weight</code></td>
+</tr>
+<tr class="odd">
+<td>Redemption notice, a material liquidity change</td>
+<td>30 calendar days</td>
+<td>60 calendar days</td>
+<td><code>ALDER:previous:redemption_notice</code>, <code>ALDER:current:redemption_notice</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The fee stayed at 90 basis points. The change list excludes it. Orchid Fund figures belong to another fund. The workflow reports a missing period or an unresolved restatement as a distinct status and withholds the affected comparison. A claim that market performance caused the NAV change would require additional evidence.</p>
+<h4 id="what-the-apis-expose">What the APIs expose</h4>
+<div class="table-wrap" role="region" aria-label="Research table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th scope="col">API and example scope, checked 6 Dec 2026</th>
+<th scope="col">Request count</th>
+<th scope="col">Actual usage normalization</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>OpenAI Responses, GPT-5.4 mini and GPT-6 Luna</td>
+<td><code>POST /v1/responses/input_tokens</code> for a supported assembled request. A local tokenizer is a proxy for components.</td>
+<td><code>usage.input_tokens</code> includes reads and billable writes where supported. Read <code>input_tokens_details.cached_tokens</code> and, for models with writes, <code>cache_write_tokens</code> plus any TTL-specific breakdown. <code>output_tokens</code> includes <code>output_tokens_details.reasoning_tokens</code>.</td>
+</tr>
+<tr class="even">
+<td>Anthropic Messages, Claude Haiku 4.5</td>
+<td><code>POST /v1/messages/count_tokens</code> estimates the structured request. Some server tools cannot be counted there.</td>
+<td>Total input is <code>input_tokens + cache_creation_input_tokens + cache_read_input_tokens</code>. Use the cache creation TTL split for mixed writes. <code>output_tokens</code> is inclusive. Record <code>output_tokens_details.thinking_tokens</code> when supplied. Compare server-tool counts with the relevant tool tariff.</td>
+</tr>
+<tr class="odd">
+<td>Google Gemini Developer API, Gemini 3.8 Flash <code>generateContent</code></td>
+<td><code>countTokens</code> supplies a model-specific estimate for supported input.</td>
+<td><code>usageMetadata.promptTokenCount</code> includes <code>cachedContentTokenCount</code>. Track <code>candidatesTokenCount</code>, <code>thoughtsTokenCount</code> and <code>toolUsePromptTokenCount</code> as separate usage buckets where returned. Price generated candidates and thinking at the documented output rate. Reconcile tool-use input and separately billed features against the applicable pricing.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Per-message and per-component attribution typically requires estimation. Tokenization across boundaries, role framing, multimodal processing, hidden provider instructions, automatic tool prompts and tool execution can make totals differ from the sum of local counts. Count a fixed full request and then remove one block at a time to approximate its marginal contribution. Marginal counts can interact. Store the residual and use actual usage and invoices for billing. For streamed calls, collect final usage where available. A timed-out request can have unknown billing, so reconcile via request ID or provider usage exports and carry unknowns through the aggregate. <a href="https://developers.openai.com/api/docs/guides/token-counting">OpenAI token counting</a> · <a href="https://developers.openai.com/api/reference/resources/responses/methods/create">OpenAI usage reference</a> · <a href="https://platform.claude.com/docs/en/build-with-claude/token-counting">Claude token counting</a> · <a href="https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost">Claude thinking cost</a> · <a href="https://aistudio.google.com/api-reference/generate-content">Gemini usage reference</a> · <a href="https://aistudio.google.com/docs/tokens">Gemini token counting</a>.</p>
+    </div>
+  </details>
+  <details id="fund-research-2">
+    <summary>2. Four ways to save, in expected order for this workflow</summary>
+    <div class="research-body">
+<div class="table-wrap" role="region" aria-label="Research table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th scope="col">Lever</th>
+<th scope="col">What changes</th>
+<th scope="col">Controlled comparison</th>
+<th scope="col">Main failure to look for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Avoid model calls</td>
+<td>Code computes verified differences, an exact reuse hit returns an approved answer, or a redundant orchestration stage disappears</td>
+<td>Replay the same tasks with the old and new workflow. Measure model calls per task, escalation mix, full-task latency, all-attempt cost and accepted answers.</td>
+<td>Code route acts on incomplete or conflicting records, or a cached answer becomes stale.</td>
+</tr>
+<tr class="even">
+<td>Send and generate fewer tokens</td>
+<td>Scope evidence, remove copies, project tool output and state, and return a compact response</td>
+<td>Fix model, tier, output contract, call count and cold cache cohort for input experiments. Measure actual total input. For output experiments, hold input stable and measure visible output, reasoning and completion separately.</td>
+<td>Material evidence disappears or a response stops before its last change.</td>
+</tr>
+<tr class="odd">
+<td>Route to a lower-cost model</td>
+<td>Send well-defined subtasks or sufficiently supported cases to a cheaper model with controlled escalation</td>
+<td>Compare the same assembled request and comparable cache cohorts, then test the full routing policy. Report observed tokens, quality by case type, escalation and p95. Reprice a common token ledger to isolate the tariff effect.</td>
+<td>Ambiguous facts are missed, and a second model call erodes savings.</td>
+</tr>
+<tr class="even">
+<td>Pay less for repeated input</td>
+<td>Move stable context ahead of changing data and reuse eligible provider cache entries</td>
+<td>Keep the content and model fixed. Compare prompt order and observed cold versus warm usage, TTFT and cost. Report write charges and read-token share.</td>
+<td>Lots of requests hit a cache while longer prompts, writes or retries raise cost.</td>
+</tr>
+</tbody>
+</table></div>
+<p>This order assumes deterministic data and broad retrieval at baseline. Start with the stage that dominates accepted-task cost or the critical path in your telemetry. A large shared document with predictable repeat traffic can move caching ahead of routing. Long-form drafting can make output generation the dominant expense. <a href="https://developers.openai.com/api/docs/guides/latency-optimization">OpenAI latency guide</a> · <a href="https://developers.openai.com/api/docs/guides/cost-optimization">OpenAI cost guide</a>.</p>
+<h4 id="avoid-unnecessary-calls">Avoid unnecessary calls</h4>
+<p>Resolve the fund, share class and report versions in code. Fetch both authorized reports in parallel where independent. Normalize units and dates, compare canonical numbers, preserve source coordinates, and detect inconsistent restatements before drafting. Use exact decimal arithmetic for authoritative calculations. A verified no-change result can be rendered directly when a section manifest confirms coverage. A narrative-only risk footnote with unclear terminology goes through a model-assisted explanation and validation. Missing evidence triggers retrieval or a request for clarification. A second model cannot establish a fact that is absent from the sources.</p>
+<p>In an agent, use an explicit workflow state with completed steps and outstanding evidence. Stop when the output validates or the workflow reaches a defined terminal state. Set per-task call, token, elapsed time and tool budgets. Retry transient transport failures with bounded backoff. Permit a single targeted repair or larger output budget if the reason is recoverable and measurable. Use idempotency for actions, and count calls with partial output or uncertain billing against the operational budget. Record sequential tool and model calls on the latency critical path. Parallel execution can lower elapsed time while keeping, or increasing, total cost.</p>
+<h4 id="reuse-at-the-proper-layer">Reuse at the proper layer</h4>
+<div class="table-wrap" role="region" aria-label="Research table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th scope="col">Cache</th>
+<th scope="col">Artifact and valid reuse</th>
+<th scope="col">On source or access change</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Response cache</td>
+<td>A validated final answer, including exact citations. Key by resolved fund, share class, both source versions, data cutoff, question or proven-equivalent intent, output contract, locale and policy version, plus authorization scope.</td>
+<td>Resolve latest versions before lookup and re-authorize cited documents on every serve. Invalidate on amendments and policy or ACL changes. Restrict semantic hits to intents that truly share scope and evidence, or prefer exact keys. Do not cache incomplete answers as authoritative.</td>
+</tr>
+<tr class="even">
+<td>Retrieval or compute cache</td>
+<td>Store ranked passage IDs or computed diffs with provenance. Key by authorized scope, fund, report versions or index snapshot, and retrieval/query or calculation version.</td>
+<td>Recheck access and freshness before returning content. Prefer cached IDs followed by authorized fetch where ACLs change often. Invalidate on index rebuild, corrected source or calculation rule changes.</td>
+</tr>
+<tr class="odd">
+<td>Provider prompt cache</td>
+<td>Reuse model processing for a matching prefix, or a named cached context. The model still generates an answer.</td>
+<td>Put shared policy and examples into a stable prefix. Reference a new explicit cache for new report versions. Scope sensitive caches to the appropriate authorization boundary, and enforce authorization before assembling input. Provider cache keys do not grant access.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use single-flight suppression for identical concurrent recomputations. If a source changes during generation, bind the answer to the original pair of versions and recheck freshness before labelling it latest. For a response cache, measure answer-hit rate, audit reuse, and avoided calls. For retrieval and compute caches, measure saved lookup latency and spend separately so a model cache hit gets only the credit it earned.</p>
+    </div>
+  </details>
+  <details id="fund-research-3">
+    <summary>3. Evidence-first RAG</summary>
+    <div class="research-body">
+<div class="table-wrap" role="region" aria-label="Research table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th scope="col">Intervention</th>
+<th scope="col">Controlled sweep</th>
+<th scope="col">What to protect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Retrieval scope</td>
+<td>Authorized corpus → correct fund/share class → exact current and previous versions plus amendments</td>
+<td>Resolve identity and effective dates before filtering. Retain a route for amended or missing source versions.</td>
+</tr>
+<tr class="even">
+<td>Chunk size</td>
+<td>Try section-aware chunks near 256, 512 and 1,024 model tokens with a fixed retrieval policy. Compare with and without modest overlap as a separate run.</td>
+<td>Retain table headings, units, reporting date, original offsets, footnote links and captions. Reassemble parent sections following a match when a fragment is ambiguous.</td>
+</tr>
+<tr class="odd">
+<td>Top-k</td>
+<td>Sweep global k, then allocate k per report, period or critical section. Keep candidate-k and final token budget visible.</td>
+<td>Report evidence recall for both sides of each change. Never approve a candidate solely from a higher aggregate retrieval score.</td>
+</tr>
+<tr class="even">
+<td>Reranking</td>
+<td>Hold the candidate set constant and compare hybrid retrieval scores with a reranker. Price reranker time and cost.</td>
+<td>Separate exact identifiers and numerical tokens from semantic relevance. A boosted risk section can displace a required NAV row under a fixed global k.</td>
+</tr>
+<tr class="odd">
+<td>Deduplication</td>
+<td>Drop exact copies by source version and passage ID. Assess near-duplicate collapse as a separate experiment.</td>
+<td>A change in number, unit, footnote or period makes two passages meaningfully different. Keep source lineage even if content is collapsed.</td>
+</tr>
+<tr class="even">
+<td>Selective inclusion</td>
+<td>Include a typed diff and its original source snippets. Reserve room for material sections and always include unresolved amendments.</td>
+<td>Require a previous/current pair for every stated change. Validate that each citation both exists and supports the exact claim. Return partial or insufficient status where relevant coverage cannot be confirmed.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The fixture ranks NAV and equity lines above liquidity text. A global top four contains both NAV and equity pairs and drops both redemption-notice passages. The answer sounds complete while missing the move from 30 to 60 days. A simple liquidity-first reranker can move the loss to the equity pair. Reserving coverage by section and period recovers both liquidity passages and keeps the higher-ranked pairs. Its slightly larger payload is acceptable because the result passes the material-fact gate. In production, build coverage from document structure and the policy for material sections, then verify the corpus and parser can actually deliver those sections.</p>
+<p>Primary research provides hypotheses for these tests. Liu et al. found that relevant evidence placement in long contexts affected performance in their multi-document QA and key-value retrieval experiments. Vary evidence order and keep a buried-footnote case in your holdout. Jiang et al. evaluated LLMLingua on selected benchmarks. Treat learned compression as a later trial against extractive evidence selection and explicitly check figures, negations, qualifiers and citations. Lewis et al. established retrieval-augmented generation on knowledge-intensive NLP tasks. Those experiments do not establish an optimal chunk size, k or citation policy for paired financial reports. <a href="https://aclanthology.org/2024.tacl-1.9/">Lost in the Middle</a> · <a href="https://aclanthology.org/2023.emnlp-main.825/">LLMLingua</a> · <a href="https://arxiv.org/abs/2005.11401">Retrieval-Augmented Generation</a>.</p>
+    </div>
+  </details>
+  <details id="fund-research-4">
+    <summary>4. State, tools, routing and output</summary>
+    <div class="research-body">
+<h4 id="multi-turn-state-and-tool-budget">Multi-turn state and tool budget</h4>
+<p>Keep the raw transcript, source coordinates and tool logs outside the working prompt. Retain the recent turns that change the user’s intent. Represent durable state explicitly, for example <code>fund_id</code>, <code>share_class</code>, <code>report_version_pair</code>, <code>required_sections</code>, <code>pending_clarifications</code>, <code>authorized_evidence_ids</code>, and a pointer to the audit trail. Preserve the exact language of a material footnote or user constraint when paraphrasing could change the decision.</p>
+<p>Use a trigger based on history size, task boundary or accumulated tool results. Compare recent-window trimming, typed state rebuilt from the workflow, and provider compaction. Charge the compaction call or usage to the workflow. Evaluate the next several turns and track prefix changes. On OpenAI Responses, chaining with <code>previous_response_id</code> can reduce client payload while previous input in the chain remains billable as input. Follow the endpoint’s compaction contract when using it. <a href="https://developers.openai.com/api/docs/guides/conversation-state">Conversation state</a> · <a href="https://developers.openai.com/api/docs/guides/compaction">Compaction</a>.</p>
+<p>Expose only the authorized tools needed by the current stage. Version the order of each stage’s tool catalog to maintain cache reuse within that stage. Return typed fields, counts, stable reference IDs and a way to fetch more detail. Use source-level access control before projecting tool results. The Anthropic engineering report on dynamic tool discovery shows why large catalogs deserve their own measurement. Its reported reduction reflects the authors’ workloads and tool implementations. <a href="https://www.anthropic.com/engineering/advanced-tool-use">Anthropic advanced tool use</a>.</p>
+<h4 id="choose-a-smaller-model-where-the-evidence-contract-is-narrow">Choose a smaller model where the evidence contract is narrow</h4>
+<p>Pilot lower-cost extraction, routing or ranking on tight schemas. Require exact report identifiers, authorized source references and numeric validation. Compare a fixed model, a rule-gated router, and a cascade against the same holdout. Choose an escalation gate using source conflict, unsupported citations, missing material sections and validation failures. Keep expected cost explicit as <code>route + small + P(escalate) × large + retries</code> for a small-first policy. Track false accepts of the small-model answer separately from escalation rate. FrugalGPT is primary evidence for testing cascades on matched tasks and budgets. Its quality and savings estimates depend on the workload, models and routing training. <a href="https://arxiv.org/abs/2305.05176">FrugalGPT</a>.</p>
+<h4 id="bound-the-answer-with-an-application-contract">Bound the answer with an application contract</h4>
+<p>Return only changed fields with source IDs and both reported values. Let the application render a table, dates, currency and direction where those can be calculated. Validate length and duplicate keys, and check that every change and citation is supported. A JSON schema can increase input cost, especially for a one-off request. Measure schema tokens and output tokens together before deciding whether a compact text response or a strict machine contract is appropriate. A shorter visible answer may still incur substantial reasoning output on thinking-enabled models. Sweep reasoning effort and output budget independently.</p>
+<p>Example output fragment for one verified change:</p>
+<pre class="json"><code>{
+  &quot;status&quot;: &quot;ok&quot;,
+  &quot;changes&quot;: [
+    {
+      &quot;metric&quot;: &quot;redemption_notice&quot;,
+      &quot;previous&quot;: &quot;30 calendar days&quot;,
+      &quot;current&quot;: &quot;60 calendar days&quot;,
+      &quot;refs&quot;: [&quot;ALDER:previous:redemption_notice&quot;, &quot;ALDER:current:redemption_notice&quot;]
+    }
+  ]
+}</code></pre>
+<p>This fragment illustrates a single record. The complete Alder answer also contains NAV and equity weight. An 80-token cap can stop generation partway through a material list, even when its opening claims are accurate. Reject an incomplete payload and allow one capped retry with more headroom if appropriate. On a large result, generate and validate batches with explicit coverage or render all deterministic changes in code. A short narrative can sit above the complete table. <a href="https://developers.openai.com/api/docs/guides/latency-optimization">OpenAI output and latency guidance</a>.</p>
+    </div>
+  </details>
+  <details id="fund-research-5">
+    <summary>5. Prompt caching by provider</summary>
+    <div class="research-body">
+<p>Prices below are <strong>USD per million text tokens</strong> at Standard paid API rates, verified <strong>6 Dec 2026</strong> for the provider, model and endpoint named. Storage uses a separate time unit. Regional uplift, higher model context tiers, tools and contract pricing can change the ledger.</p>
+<div class="table-wrap" role="region" aria-label="Research table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th scope="col">Provider / model / endpoint</th>
+<th scope="col">Prefix and lookup boundaries</th>
+<th scope="col">Lifetime and expiry</th>
+<th scope="col">Input / read / write / output</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>OpenAI GPT-5.4 mini <code>gpt-5.4-mini-2026-03-17</code>, <code>POST /v1/responses</code></td>
+<td>Automatic exact-prefix lookup at model-dependent intervals. The minimum depends on settings. Earlier-model accounting excludes hidden context from the reported match and rounds cached counts down in 128-token steps.</td>
+<td>In-memory entries typically last 5–10 min idle, up to an hour. Do not assume extended retention for this snapshot.</td>
+<td><strong>$0.75 / $0.075 / no separate write surcharge / $4.50</strong></td>
+</tr>
+<tr class="even">
+<td>OpenAI GPT-6 Luna <code>gpt-6-luna</code>, <code>POST /v1/responses</code>, short context</td>
+<td>Uses newer implicit or explicit breakpoints. Visible prefix floor 1,024. In explicit-only mode lookup checks eligible marked boundaries. In implicit mode the latest eligible ending and selected earlier boundaries can also match. Check the serialized model input, including tool definitions.</td>
+<td>Default minimum 30 min. Responses supports a 12-hour minimum. TTL is a minimum, not a deletion deadline.</td>
+<td><strong>$0.10 / $0.01 / $0.125 for 30m or $0.25 for 12h / $0.50</strong></td>
+</tr>
+<tr class="odd">
+<td>Anthropic Claude Haiku 4.5 <code>claude-haiku-4-5-20251001</code>, <code>POST /v1/messages</code></td>
+<td>Identical prefix in <code>tools → system → messages</code> order. Set a block <code>cache_control</code> or use automatic caching. Minimum 4,096 tokens for this model. Lookup examines up to 20 block positions per breakpoint, counting the breakpoint itself.</td>
+<td>Default 5 min, optional 1 h. A read refreshes lifetime. With mixed TTLs, place longer-lived boundaries earlier.</td>
+<td><strong>$1 / $0.10 / $1.25 for 5m or $2 for 1h / $5</strong></td>
+</tr>
+<tr class="even">
+<td>Google Gemini Developer API <code>gemini-3.8-flash</code>, <code>POST /v1beta/models/{model}:generateContent</code></td>
+<td>Implicit identical prefix, 4,096 input token floor and best-effort hits. Explicit creation via <code>POST /v1beta/cachedContents</code>, then generation references the returned <code>cachedContent</code> name for the matching model.</td>
+<td>Implicit best effort. Explicit TTL defaults to 1 h and incurs storage charges while retained.</td>
+<td>Through <strong>31 Dec 2026</strong> <strong>$0.75 / $0.075 / no implicit write surcharge, explicit storage $0.50 per million token-hours / <span class="math inline">3.75 * *.<em>F</em><em>r</em><em>o</em><em>m</em> * *1<em>J</em><em>a</em><em>n</em>2027 * *, **</span>1.50 / $0.15 / explicit storage $1.00 per million token-hours / $7.50</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="https://developers.openai.com/api/docs/guides/prompt-caching">OpenAI caching guide</a> · <a href="https://developers.openai.com/api/docs/models/gpt-5.4-mini">GPT-5.4 mini</a> · <a href="https://developers.openai.com/api/docs/models/gpt-6-luna">GPT-6 Luna</a> · <a href="https://developers.openai.com/api/docs/pricing">OpenAI pricing</a> · <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Claude caching</a> · <a href="https://platform.claude.com/docs/en/about-claude/pricing">Claude pricing</a> · <a href="https://aistudio.google.com/docs/caching?generate-content=true">Gemini caching</a> · <a href="https://aistudio.google.com/docs/pricing#gemini-3.8-flash">Gemini pricing</a>.</p>
+<h4 id="design-and-test-a-stable-prefix">Design and test a stable prefix</h4>
+<p>Start with reusable policy, examples and schemas. Place the changing trace, question, report IDs, history projection and retrieved passages after the shared boundary. Where the provider automatically puts tools before messages, preserve tool ordering and content within each routing cohort. Normalize serialization and avoid timestamps, user IDs, request IDs or nondeterministic example order inside the stable prefix. An early change ends the exact match even if later content is identical. A long identical prefix can still miss if it ends at an unsupported boundary, falls below the model floor, expires, is evicted or lands on a machine without that cache entry. Changing model, region, tools, content representations or reasoning/schema settings can also reduce reuse. Validate rather than assuming which fields are hashed or where they enter the model’s effective prefix.</p>
+<p>For the benchmark’s warm arm, append a different trace marker at the same position after the stable prefix. Start each case/arm/repetition with a new namespace. Assign cold and warm cohorts by intended run order, then report observed zero, partial and full hits separately. For earlier OpenAI models, keep routing keys stable within each pair and run within the retention window. Keys and run order do not prove cold or warm outcomes. Cache fields prove observed reuse, and a missing field is unknown. To test expiry and concurrency, replay separately at representative interarrival times and traffic bursts. Segregate models, regions, tiers and policy revisions. Cache warming is included in the cohort cost where billed, even if the warm-up generated no user-facing answer.</p>
+<p>Record both requests with any hit divided by requests with known cache telemetry and cached reads divided by total comparable input tokens. Segment by prefix version, workload, and age. Measure TTFT and complete-task time separately. Prefill savings can be masked by routing, retrieval waits, model reasoning and generation. Do not interpret cache probability as latency or spend. The default retention and billable writes vary even within the same provider’s portfolio. For example, OpenAI documents that on GPT-6.2 and later top-level <code>instructions</code> are appended outside eligible reusable boundaries and billed at the ordinary rate. Put stable guidance in an initial developer message for those models.</p>
+    </div>
+  </details>
+  <details id="fund-research-6">
+    <summary>6. Worked billing ledger</summary>
+    <div class="research-body">
+<p>Define mutually exclusive buckets per attempt. Let <code>U</code> be ordinary input, <code>R</code> cache reads, <code>W_t</code> cache writes at each TTL and <code>O</code> billed output including reasoning when applicable. Charge <code>(U×pU + R×pR + ΣW_t×pW_t + O×pO)/1,000,000</code>, plus storage, separately priced tool calls, retrieval, inference hosting and review costs as applicable. Do not apply a TTL write multiplier to tokens already charged as ordinary input. For OpenAI models with write fields, use <code>U = input_total - read - write</code>. For Anthropic Messages, <code>U = usage.input_tokens</code>. For Gemini, price ordinary prompt input net of cached tokens, then account for extra tool-use input and storage under the corresponding documented tariffs.</p>
+<h4 id="cold-write-warm-read-and-a-failed-attempt">Cold write, warm read and a failed attempt</h4>
+<p>Use Claude Haiku 4.5 Messages Standard rates in §5, a five-minute eligible shared 5,000-token prefix, and two accepted tasks. The second task first returns an incomplete answer. One retry finishes it while the prefix is still warm.</p>
+<div class="table-wrap" role="region" aria-label="Research table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th scope="col">Attempt</th>
+<th style="text-align: right;">Ordinary input</th>
+<th style="text-align: right;">Cache read</th>
+<th style="text-align: right;">5m write</th>
+<th style="text-align: right;">Output incl. any thinking</th>
+<th style="text-align: right;">Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Task A succeeds, cold</td>
+<td style="text-align: right;">700</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">5,000</td>
+<td style="text-align: right;">220</td>
+<td style="text-align: right;">$0.008050</td>
+</tr>
+<tr class="even">
+<td>Task B incomplete, warm</td>
+<td style="text-align: right;">700</td>
+<td style="text-align: right;">5,000</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">$0.001600</td>
+</tr>
+<tr class="odd">
+<td>Task B retry succeeds, warm</td>
+<td style="text-align: right;">750</td>
+<td style="text-align: right;">5,000</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">230</td>
+<td style="text-align: right;">$0.002400</td>
+</tr>
+<tr class="even">
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>2,150</strong></td>
+<td style="text-align: right;"><strong>10,000</strong></td>
+<td style="text-align: right;"><strong>5,000</strong></td>
+<td style="text-align: right;"><strong>530</strong></td>
+<td style="text-align: right;"><strong>$0.012050</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Cost per accepted task is <strong>$0.006025</strong>. If the first request writes for one hour at <span class="math inline">2<em>p</em><em>e</em><em>r</em><em>m</em><em>i</em><em>l</em><em>l</em><em>i</em><em>o</em><em>n</em>, <em>t</em><em>h</em><em>e</em><em>t</em><em>o</em><em>t</em><em>a</em><em>l</em><em>b</em><em>e</em><em>c</em><em>o</em><em>m</em><em>e</em><em>s</em> * *</span>0.015800** or <strong>$0.007900</strong> per accepted task with the same timing and reads. With a single written prefix, no output changes and perfect reuse, a 5m write plus one read costs <code>1.25 + 0.10 = 1.35</code> times one ordinary prefix versus <code>2</code> for processing it twice. A 1h write plus one read costs <code>2 + 0.10 = 2.10</code>. It takes two subsequent full reads to beat three uncached requests at these rates.</p>
+<p>On Gemini 3.8 Flash, retaining an explicit 5,000-token cache for one hour at the December rate costs <strong><span class="math inline">0.002500 * *<em>i</em><em>n</em><em>s</em><em>t</em><em>o</em><em>r</em><em>a</em><em>g</em><em>e</em>.<em>A</em>5, 000 − <em>t</em><em>o</em><em>k</em><em>e</em><em>n</em><em>r</em><em>e</em><em>a</em><em>d</em><em>c</em><em>o</em><em>s</em><em>t</em><em>s</em> * *</span>0.000375</strong> in addition to the ordinary suffix and generated output. With one read, prefix-related cost is <strong><span class="math inline">0.002875 * *<em>v</em><em>e</em><em>r</em><em>s</em><em>u</em><em>s</em> * *</span>0.003750</strong> for one ordinary 5,000-token prefix in this simplified calculation. A shorter lifetime reduces storage if it still serves the expected reuse window.</p>
+<h4 id="a-higher-hit-rate-and-a-higher-bill">A higher hit rate and a higher bill</h4>
+<p>At the same Claude rates, compare 100 accepted tasks and 200 output tokens each. The lean design sends 2,000 ordinary tokens each time and uses no cache. The larger design sends the same 2,000 dynamic tokens plus a stable 12,000-token appendix, with one five-minute write and 99 full reads.</p>
+<div class="table-wrap" role="region" aria-label="Research table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th scope="col">Design</th>
+<th style="text-align: right;">Hit rate</th>
+<th style="text-align: right;">Input token cost</th>
+<th style="text-align: right;">Output cost</th>
+<th style="text-align: right;">Bill</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Lean</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;"><code>200,000 × $1 / 1M = $0.2000</code></td>
+<td style="text-align: right;">$0.1000</td>
+<td style="text-align: right;"><strong>$0.3000</strong></td>
+</tr>
+<tr class="even">
+<td>Large cached prefix</td>
+<td style="text-align: right;">99%</td>
+<td style="text-align: right;"><code>(200,000×$1 + 12,000×$1.25 + 1,188,000×$0.10)/1M = $0.3338</code></td>
+<td style="text-align: right;">$0.1000</td>
+<td style="text-align: right;"><strong>$0.4338</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The larger design costs about <strong>45% more</strong>, even with an 85% cached-input token share. Both outcomes assume the same acceptance and output length. Optimize spend per accepted result and maintain material-fact recall.</p>
+    </div>
+  </details>
+  <details id="fund-research-7">
+    <summary>7. Request examples and experiment plan</summary>
+    <div class="research-body">
+<p>The package contains exact JSON bodies for each Alder arm in <code>alder_requests.json</code>. At a conceptual level:</p>
+<pre class="text"><code>Baseline
+  Tools: 6 schemas; strict output JSON schema
+  Input: varying trace → system and developer policy → full prior context
+         → question → long retrieved passages from multiple funds
+         → prior fetch metadata with debug lines
+
+Optimized prefix on the projected request
+  Tools: 1 schema; same strict output JSON schema
+  Input: system and developer policy → varying trace → typed history preference
+         → same question → short, deduplicated in-scope evidence with coverage
+         → prior fetch metadata with report versions only</code></pre>
+<div class="table-wrap" role="region" aria-label="Research table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th scope="col">Arm and comparator</th>
+<th scope="col">Context or workflow change</th>
+<th scope="col">Required outcome for Alder</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Baseline</td>
+<td>Full context above</td>
+<td>All three deltas and both-period citations</td>
+</tr>
+<tr class="even">
+<td>Prefix only vs baseline</td>
+<td>Same content, trace after stable instructions</td>
+<td>Same three deltas</td>
+</tr>
+<tr class="odd">
+<td>Scope vs baseline</td>
+<td>Remove other-fund evidence</td>
+<td>Same three deltas</td>
+</tr>
+<tr class="even">
+<td>Short chunks vs scope</td>
+<td>Remove boilerplate around passages, keep IDs and values</td>
+<td>Same three deltas</td>
+</tr>
+<tr class="odd">
+<td>Dedup vs short chunks</td>
+<td>Drop repeated source hits</td>
+<td>Same three deltas</td>
+</tr>
+<tr class="even">
+<td>Top four vs dedup</td>
+<td>Keep four highest-scored passages globally</td>
+<td>Two retained deltas. Liquidity missing and the answer fails.</td>
+</tr>
+<tr class="odd">
+<td>Rerank vs top four</td>
+<td>Boost liquidity, retain global k</td>
+<td>Liquidity comes back. Alder equity is displaced, so it still fails.</td>
+</tr>
+<tr class="even">
+<td>Required coverage vs top four</td>
+<td>Add both periods of material liquidity and any unresolved amendment</td>
+<td>Same three deltas</td>
+</tr>
+<tr class="odd">
+<td>Structured state vs coverage</td>
+<td>Substitute a short preference record for the full history</td>
+<td>Same three deltas</td>
+</tr>
+<tr class="even">
+<td>Tool allowlist vs state</td>
+<td>Supply one tool schema instead of six</td>
+<td>Same three deltas</td>
+</tr>
+<tr class="odd">
+<td>Tool projection vs allowlist</td>
+<td>Send report IDs and versions in the historical tool result</td>
+<td>Same three deltas</td>
+</tr>
+<tr class="even">
+<td>Optimized prefix vs projection</td>
+<td>Reorder stable policy ahead of trace</td>
+<td>Same three deltas</td>
+</tr>
+<tr class="odd">
+<td>Nano vs optimized prefix</td>
+<td>Same request settings and context, lower-priced snapshot</td>
+<td>Same three deltas required before deployment</td>
+</tr>
+<tr class="even">
+<td>Cap 80 vs optimized prefix</td>
+<td>Same input, reduce output ceiling</td>
+<td>Incomplete response must fail validation</td>
+</tr>
+<tr class="odd">
+<td>Cap 80 + retry vs optimized prefix</td>
+<td>Same context, one policy that starts capped and retries incomplete output at 600</td>
+<td>Same three deltas after recovery, tally both attempts</td>
+</tr>
+<tr class="even">
+<td>Code route vs optimized prefix</td>
+<td>Compute unambiguous paired structured diffs directly, retain model branch for missing/conflicting cases in the experiment</td>
+<td>Same three deltas, zero model calls for Alder</td>
+</tr>
+</tbody>
+</table></div>
+<p>The cap-with-retry arm can also be compared to cap 80 to isolate the effect of adding a single retry. The experiment supplies prior tool results as serialized data and disables actual tool execution. This isolates schema and tool-result overhead. For a follow-up agent benchmark, replay recorded or synthetic tool calls with scripted delays and error injection, pin the tool outputs by version, and log each step. A tempting shortcut is dropping tool errors to save tokens. Preserve data completeness, error codes and retryability even when removing diagnostics.</p>
+    </div>
+  </details>
+  <details id="fund-research-8">
+    <summary>8. Reproducible benchmark and illustrative results</summary>
+    <div class="research-body">
+<p>Six fixed cases cover three changes including liquidity (Alder), a clean NAV-only change (Birch), no changes (Cedar), a missing previous report (Dogwood), a conflicting amendment (Elm), and a shortening of liquidity notice (Fir). The suite checks expected status, exact values and units, exact citation pairs and presence in the supplied evidence, and absence of extra claims. The fixtures deliberately include a separate fund, an unchanged fee and duplicated passages. Repetitions use the same six cases, with randomized group order and adjacent cold/warm attempts per group.</p>
+<p>The Python standard-library harness was executed offline. Its reader derives answers from the evidence included in each request. It does not model stochastic generation, tokenizer behavior, reranker quality, provider caching or real network latency. All token counts, cache hits, timings and dollar totals in the following table are illustrative. The nano result shares the same offline reader as mini. It does not establish model quality equivalence. The pinned GPT-5.4 nano snapshot is deprecated with an announced shutdown on 1 Apr 2027, so treat it as a historical tariff comparison and evaluate a supported replacement such as GPT-6 Luna separately. Its cache-write accounting differs. <a href="https://developers.openai.com/api/docs/deprecations">OpenAI deprecations</a> · <a href="https://developers.openai.com/api/docs/models/gpt-5.4-nano">GPT-5.4 nano</a>.</p>
+<div class="table-wrap" role="region" aria-label="Research table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th scope="col">Warm-target cohort, 18 tasks each</th>
+<th style="text-align: right;">Accepted</th>
+<th style="text-align: right;">Missed liquidity</th>
+<th style="text-align: right;">Calls</th>
+<th style="text-align: right;">Total input</th>
+<th style="text-align: right;">Cached reads</th>
+<th style="text-align: right;">Output</th>
+<th style="text-align: right;">p95 ms</th>
+<th style="text-align: right;">Inference USD per accepted task</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Baseline</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">94,821</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1,236</td>
+<td style="text-align: right;">884</td>
+<td style="text-align: right;">0.004260</td>
+</tr>
+<tr class="even">
+<td>Prefix only</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">94,821</td>
+<td style="text-align: right;">50,688</td>
+<td style="text-align: right;">1,236</td>
+<td style="text-align: right;">743</td>
+<td style="text-align: right;">0.002359</td>
+</tr>
+<tr class="odd">
+<td>Top four</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">70,173</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">906</td>
+<td style="text-align: right;">650</td>
+<td style="text-align: right;">0.004726</td>
+</tr>
+<tr class="even">
+<td>Required coverage</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">70,929</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1,236</td>
+<td style="text-align: right;">768</td>
+<td style="text-align: right;">0.003264</td>
+</tr>
+<tr class="odd">
+<td>Tool projection and preceding reductions</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">51,579</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1,236</td>
+<td style="text-align: right;">698</td>
+<td style="text-align: right;">0.002458</td>
+</tr>
+<tr class="even">
+<td>Optimized prefix</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">51,579</td>
+<td style="text-align: right;">43,776</td>
+<td style="text-align: right;">1,236</td>
+<td style="text-align: right;">577</td>
+<td style="text-align: right;">0.000817</td>
+</tr>
+<tr class="odd">
+<td>Nano tariff arm</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">51,579</td>
+<td style="text-align: right;">43,776</td>
+<td style="text-align: right;">1,236</td>
+<td style="text-align: right;">577</td>
+<td style="text-align: right;">0.000221</td>
+</tr>
+<tr class="even">
+<td>80-token cap</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">51,579</td>
+<td style="text-align: right;">43,776</td>
+<td style="text-align: right;">825</td>
+<td style="text-align: right;">387</td>
+<td style="text-align: right;">0.001071</td>
+</tr>
+<tr class="odd">
+<td>80-token cap and retry</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">69,393</td>
+<td style="text-align: right;">58,368</td>
+<td style="text-align: right;">1,716</td>
+<td style="text-align: right;">958</td>
+<td style="text-align: right;">0.001132</td>
+</tr>
+<tr class="even">
+<td>Code route</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">16,707</td>
+<td style="text-align: right;">14,592</td>
+<td style="text-align: right;">96</td>
+<td style="text-align: right;">251</td>
+<td style="text-align: right;">0.000173</td>
+</tr>
+</tbody>
+</table></div>
+<p>In the illustrative cold-target cohort, optimized prefix has <strong>0</strong> first-attempt reads and costs <strong><span class="math inline">0.002458 * *<em>p</em><em>e</em><em>r</em><em>s</em><em>u</em><em>c</em><em>c</em><em>e</em><em>s</em><em>s</em>, <em>v</em><em>e</em><em>r</em><em>s</em><em>u</em><em>s</em> * *</span>0.000817</strong> for the warm cohort. Cold results for the retry arm contain reads on later attempts. The warm table tracks follow-up requests. For actual operating economics, weight cold and warm costs by observed traffic and include priming and expiry. The unsafe top-four arm spends less on input yet costs more per correct answer than baseline. Across the six cases, a candidate that misses any required material change fails the promotion gate.</p>
+<p>A live acceptance run should use pinned model, endpoint, region and tier, and log all attempts, input/read/write/output/reasoning buckets and end-to-end latency. The harness’s optional OpenAI live path collects non-streamed latency and usage. Production instrumented runs should also capture streaming TTFT to first visible text, time to validated answer, task-stage timing, load at month end, and observed billing for unknown attempts. Analyze paired deltas by case, not as independent samples from repetitions of six fixtures. Use a larger held-out set reviewed by domain analysts before setting quality tolerances or interpreting tail percentiles. To compare provider caches, run the same design separately per provider and record billable usage from each API. Dry mode uses no paid calls.</p>
+    </div>
+  </details>
+  <details id="fund-research-9">
+    <summary>9. Prioritized implementation backlog</summary>
+    <div class="research-body">
+<div class="table-wrap" role="region" aria-label="Research table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th scope="col">Priority</th>
+<th scope="col">Deliverable</th>
+<th scope="col">Acceptance evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>P0</td>
+<td>Request and workflow usage ledger, model-versioned rate card, baseline fixtures</td>
+<td>Reconstruct one task from attempt and evidence IDs. Reconcile known usage, carry unknowns and report cost per accepted task.</td>
+</tr>
+<tr class="even">
+<td>P0</td>
+<td>Source binding, ACL checks and material-fact validation</td>
+<td>Cross-fund and revoked-access scenarios pass. Two report versions and exact citation pairs are preserved. Missing data and conflicts produce explicit statuses.</td>
+</tr>
+<tr class="odd">
+<td>P1</td>
+<td>Deterministic diff route and typed tool output</td>
+<td>Use model calls only on cases requiring drafting or interpretation. Show calls per task and accepted results for each route.</td>
+</tr>
+<tr class="even">
+<td>P1</td>
+<td>Scope, chunk and dedup sweeps with critical-section coverage</td>
+<td>No lost material changes on the approved test set. Retain source provenance. Include a regression reproducing the global top-four failure.</td>
+</tr>
+<tr class="odd">
+<td>P1</td>
+<td>Compact state and output budgeting</td>
+<td>Replay follow-up corrections, amended reports and long change lists. Incomplete answers are rejected.</td>
+</tr>
+<tr class="even">
+<td>P2</td>
+<td>Model router and escalation trial</td>
+<td>Audit false accepts by case type and publish matched quality, cost, latency and retry results.</td>
+</tr>
+<tr class="odd">
+<td>P2</td>
+<td>Prefix and retention trial, then versioned retrieval/result reuse</td>
+<td>Compare observed cold and warm cohorts, net writes/storage and workload-weighted cost. Amendments and ACL revocation are verified before reuse.</td>
+</tr>
+<tr class="even">
+<td>P3</td>
+<td>Traffic replay and monitored rollout</td>
+<td>Use reviewer-approved holdouts, performance thresholds derived from the baseline, and a rollback path for each optimization.</td>
+</tr>
+</tbody>
+</table></div>
+<p>What generalizes is the measurement discipline, strict evidence coverage, deterministic work outside the model where feasible, and separating token reduction from discount or call-rate changes. Savings percentages, latency, optimal chunk size, output cap and cache retention economics depend on workload, model, provider settings, request arrival patterns and the quality gate.</p>
+    </div>
+  </details>
+  <details id="fund-research-10">
+    <summary>10. Companion technical article outline</summary>
+    <div class="research-body">
+<p><strong>Working title — The Fund Report That Got Cheaper and Lost a Material Change</strong></p>
+<ol type="1">
+<li>Open with the Alder analyst question and the missing redemption-notice change.</li>
+<li>Show the complete request inventory and establish cost per accepted answer.</li>
+<li>Compare the four cost levers against the same request.</li>
+<li>Show a paired citation and how a global top-k cutoff removes its supporting passages. Restore coverage with a small evidence payload.</li>
+<li>Put deterministic calculations in code, reduce agent context and budget retries.</li>
+<li>Compare provider cache reads, writes and storage and show the 99% hit-rate bill.</li>
+<li>Publish the reproducible fixtures, live-run method and a checklist for interpreting results.</li>
+</ol>
+<p>Editorial context came from the latest available technical guide (revision 2), which uses retail feed monitoring and deterministic exception handling, and the asset-management article (revision 6), which uses reconciliation and cost per approved brief. This companion adds a paired report comparison, per-attempt usage, provider cache economics and a reproducible coverage regression. Both source articles were read as context. No revisions were made. <a href="https://deepakrnpgupta.github.io/Token-efficiency-Technical/index.html">Technical guide</a>.</p>
+    </div>
+  </details>
+  <footer>
+    <p><a href="https://deepakrnpgupta.github.io/Token-efficiency-asset-management">Read the companion article for asset managers</a>.</p>
+  </footer>
+</article>
+</div>
 </main>
+<script>
+  const contentsToggle = document.querySelector('.contents-toggle');
+  const contentsMenu = document.getElementById('article-contents');
+
+  function setContentsOpen(open) {
+    contentsMenu.hidden = !open;
+    contentsToggle.setAttribute('aria-expanded', String(open));
+  }
+
+  setContentsOpen(false);
+  contentsToggle.hidden = false;
+  contentsToggle.addEventListener('click', () => setContentsOpen(contentsMenu.hidden));
+  contentsMenu.addEventListener('click', event => {
+    if (event.target.closest('a[href^="#"]')) setContentsOpen(false);
+  });
+  contentsToggle.closest('.author-navigation').addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || contentsMenu.hidden) return;
+    setContentsOpen(false);
+    contentsToggle.focus();
+  });
+
+  window.addEventListener('load', () => {
+    const byline = document.querySelector('.byline');
+    const researchTab = document.querySelector('.research-jump');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const firstProfileDelay = 500;
+    const minute = 60_000;
+    let activeCue = null;
+
+    function playCue(element, duration) {
+      if (reduceMotion.matches || document.hidden || activeCue) return;
+      activeCue = element;
+      element.classList.add('attention-active');
+      window.setTimeout(() => {
+        element.classList.remove('attention-active');
+        activeCue = null;
+      }, duration);
+    }
+
+    function peekProfile() {
+      updateProfileExtension();
+      playCue(byline, 1600);
+    }
+
+    function updateProfileExtension() {
+      const gap = contentsToggle.getBoundingClientRect().left - byline.getBoundingClientRect().right;
+      byline.style.setProperty('--profile-extension', `${Math.max(0, gap - 8)}px`);
+    }
+
+    window.addEventListener('resize', () => {
+      if (activeCue === byline) updateProfileExtension();
+    });
+
+    [0, 2_500, 30_000, minute, 3 * minute, 5 * minute].forEach(delay => {
+      window.setTimeout(peekProfile, firstProfileDelay + delay);
+    });
+    window.setTimeout(() => {
+      peekProfile();
+      window.setInterval(peekProfile, 5 * minute);
+    }, firstProfileDelay + 10 * minute);
+
+    [0, 2_000, 4_000, 9_000, 39_000].forEach(delay => {
+      window.setTimeout(() => playCue(researchTab, 850), firstProfileDelay + 5000 + delay);
+    });
+  }, { once: true });
+</script>
 </body>
 </html>
