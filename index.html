@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LLM Token Economics | Deepak Gupta</title>
+  <meta name="description" content="Two worked examples in LLM economics, from reducing token usage in retail integration to evaluating AI infrastructure and licensing in asset management.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="LLM Token Economics">
+  <meta property="og:description" content="See how to budget model calls, select a technology stack, and evaluate AI infrastructure and licensing against real workflow requirements.">
+  <meta name="author" content="Deepak Gupta">
+  <style>
+    :root { color-scheme: light dark; --bg: #f7f9fc; --ink: #16243a; --muted: #465872; --accent: #174c94; --line: #cad7e8; --panel: #eaf1fa; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0d1728; --ink: #edf3ff; --muted: #b5c5dd; --accent: #9cc7ff; --line: #364964; --panel: #172740; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 1.07rem/1.7 system-ui, sans-serif; }
+    main { max-width: 52rem; margin: auto; padding: clamp(1.2rem, 5vw, 3rem); }
+    header { padding: 1.25rem 0 1.5rem; border-bottom: 1px solid var(--line); }
+    h1, h2 { line-height: 1.13; }
+    h1 { margin: .4rem 0 1rem; font-size: clamp(2.5rem, 8vw, 4.8rem); letter-spacing: -.06em; }
+    h2 { margin: 2.5rem 0 .65rem; font-size: clamp(1.45rem, 4vw, 2rem); letter-spacing: -.025em; }
+    .intro { font-size: 1.2rem; max-width: 42rem; }
+    .byline, caption { color: var(--muted); }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    nav { padding: .75rem 0; border-bottom: 1px solid var(--line); }
+    nav ul { display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; list-style: none; padding: 0; }
+    li + li { margin-top: .35rem; }
+    nav li + li { margin-top: 0; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .96rem; }
+    caption { text-align: left; padding-bottom: .5rem; }
+    th, td { text-align: left; vertical-align: top; padding: .65rem .6rem; border-bottom: 1px solid var(--line); }
+    thead, tfoot { background: var(--panel); }
+    aside, pre { background: var(--panel); border-radius: .55rem; padding: .9rem 1rem; }
+    pre { overflow-x: auto; line-height: 1.55; }
+    code { font-size: .94em; }
+    footer { margin-top: 2rem; border-top: 1px solid var(--line); }
+  </style>
+</head>
+<body>
+<main>
+<article>
+<header>
+  <h1>LLM Token Economics</h1>
+  <p class="intro">How to design token-efficient workflows and evaluate what they cost to run. Two worked examples cover retail integration and asset management.</p>
+  <p class="byline">Deepak Gupta</p>
+</header>
+<nav aria-label="Article contents">
+  <ul>
+    <li><a href="#technical">Technical example</a></li>
+    <li><a href="#asset-management">Asset management example</a></li>
+    <li><a href="#measure">Token usage</a></li>
+    <li><a href="#context">Context design</a></li>
+    <li><a href="#workflow">Model and agent budgets</a></li>
+    <li><a href="#stacks">Technology choices</a></li>
+    <li><a href="#delivery">Git, Copilot, and CI</a></li>
+    <li><a href="#buy">Infrastructure and licensing</a></li>
+    <li><a href="#evaluate">Evaluation</a></li>
+  </ul>
+</nav>
+
+<h2 id="measure">Measure the entire request</h2>
+<p>A token is a unit the model processes. One word may split into several tokens, and the count depends on the model’s tokenizer. Measure the assembled request, including instructions, relevant history, retrieved excerpts, tool definitions, and tool results. Use a local tokenizer to estimate plain text or a provider’s request-counting endpoint where available. Record the usage the API actually reports after each call.</p>
+<p>Track input, cached input, and output separately according to your provider’s usage fields. On OpenAI reasoning models, internal reasoning is included in reported output usage. A short visible answer can therefore have a substantially larger output count. Use the provider’s billing categories when calculating cost, including separately priced cache writes where applicable. <a href="https://developers.openai.com/api/docs/guides/token-counting">OpenAI token-counting guide</a>.</p>
+
+<h2 id="technical">Technical example · Retail feed monitoring</h2>
+<p>A retail integration team monitors file arrivals by sender category and path. A scheduled job, stream processor, or database query compares volume and arrival frequency with the expected pattern. A received smoke-test file confirms that the test reached the destination at that time. The production arrival counts and timing show whether the live traffic pattern met expectations.</p>
+<p>When observed traffic falls below the threshold, send the model the affected path, time window, expected and observed counts, latest smoke-test status, and the relevant runbook excerpt. For example, if the application observed 34 of 120 expected files and received a smoke-test file during that window, the model can describe both facts and point the operator to the next runbook check. The cause stays open until there is evidence for it.</p>
+<p>Build the pilot with the job scheduler, language, and data store your team already operates. Add a model API or inference endpoint for drafting the brief, and add document retrieval when the runbook corpus needs search. Test normal traffic, reduced volume despite a successful smoke test, missing test files, and incomplete evidence.</p>
+<div class="table-wrap" role="region" aria-label="Retail feed monitoring token budget" tabindex="0">
+<table>
+  <caption>Illustrative input budget per model call</caption>
+  <thead><tr><th scope="col">Input component</th><th scope="col">Baseline</th><th scope="col">Revised</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Instructions and schema</th><td>600</td><td>600</td></tr>
+    <tr><th scope="row">Recent history</th><td>1,000</td><td>200</td></tr>
+    <tr><th scope="row">Activity records or exception summary</th><td>5,200</td><td>400</td></tr>
+    <tr><th scope="row">Runbook context</th><td>1,200</td><td>800</td></tr>
+  </tbody>
+  <tfoot><tr><th scope="row">Total input tokens</th><td>8,000</td><td>2,000</td></tr></tfoot>
+</table>
+</div>
+<p>At the same call volume, this example reduces input tokens by 75%. Compare cost per accepted incident brief and the approval rate before and after the change. Include any extra calls for retries and escalations.</p>
+<p><a href="#context">Continue to context design</a> · <a href="#stacks">Compare technology stacks</a></p>
+
+<h2 id="asset-management">Asset management example · Portfolio reconciliation</h2>
+<p>Before approving another AI platform, ask what one completed workflow will cost when it runs every day. For an asset manager, that could be a reconciled exception brief that operations reviews each morning. That outcome gives the COO, CIO, and procurement team a common way to evaluate model consumption, software entitlements, and infrastructure capacity.</p>
+<p><a href="#buy">Compare infrastructure and licensing options</a> · <a href="#evaluate">Measure cost per approved brief</a></p>
+<p>Imagine an operations team comparing internal holdings with a custodian file. A reconciliation job or existing data pipeline matches records, applies the team’s approved tolerances, calculates the differences, and flags late files. A model receives the unresolved exceptions, source references, and the relevant runbook section. It drafts a brief that the operations team reviews before taking action.</p>
+<p>This illustrative record contains the evidence for one exception. The same calculation can be applied in code across a full batch.</p>
+<pre><code>{
+  "as_of_date": "2026-11-30",
+  "portfolio_id": "DEMO-01",
+  "holding_id": "DEMO-SEC-17",
+  "internal_units": 125000,
+  "custodian_units": 124600,
+  "difference_units": 400,
+  "source_refs": ["internal-batch-017", "custodian-batch-022"],
+  "runbook_section": "RECON-04"
+}</code></pre>
+<p>The brief can say that the internal record shows 400 more units than the custodian record and point the analyst to both batches. If the records show different cut-off times, the analyst can investigate whether timing explains the difference. The model should leave the cause open until the evidence establishes it.</p>
+<div class="table-wrap" role="region" aria-label="Example token budget" tabindex="0">
+<table>
+  <caption>Illustrative input budget per model request</caption>
+  <thead><tr><th scope="col">Input component</th><th scope="col">Baseline</th><th scope="col">Revised</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Instructions and schema</th><td>700</td><td>700</td></tr>
+    <tr><th scope="row">Operator question and recent history</th><td>1,300</td><td>300</td></tr>
+    <tr><th scope="row">Raw records or exception summary</th><td>8,000</td><td>500</td></tr>
+    <tr><th scope="row">Runbook context</th><td>2,000</td><td>1,000</td></tr>
+  </tbody>
+  <tfoot><tr><th scope="row">Total input tokens</th><td>12,000</td><td>2,500</td></tr></tfoot>
+</table>
+</div>
+<aside><strong>At 3,000 model calls per month</strong>, the input total drops from 36 million to 7.5 million tokens, a reduction of about 79%. The figures illustrate the calculation. Actual spending depends on model rates, cache usage, output, retrieval, and tool calls.</aside>
+
+<h2 id="context">Select evidence before assembling the prompt</h2>
+<ul>
+  <li><strong>Compute structured facts upstream.</strong> Use a database query, data pipeline, or application code to calculate balances, differences, and exceptions before calling the model. Send identifiers and the relevant time range so the output can be traced back to its evidence.</li>
+  <li><strong>Retrieve sections for document questions.</strong> Start with keyword search for exact runbook IDs or error codes. Add semantic retrieval where users phrase the same issue in many ways. Filter by metadata, deduplicate results, and size the evidence by token budget. Test reranking when the first results miss relevant sections. <a href="https://developers.openai.com/api/docs/guides/retrieval">OpenAI retrieval guide</a>.</li>
+  <li><strong>Keep conversation state compact.</strong> Store workflow state separately. Carry forward decisions, open questions, and evidence identifiers. Preserve exact wording for facts or constraints that the next step must interpret precisely.</li>
+  <li><strong>Reuse stable prompt prefixes.</strong> For APIs that cache matching prefixes, place reusable instructions and schemas early, followed by the changing evidence. Monitor cache hits and write charges. Caching can reduce input processing time and the rate paid for eligible input. Context trimming reduces the number of tokens sent. <a href="https://developers.openai.com/api/docs/guides/prompt-caching">OpenAI prompt caching</a> · <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Anthropic prompt caching</a>.</li>
+</ul>
+
+<h2 id="workflow">Budget the task across calls</h2>
+<p>Start with a smaller model for routine classification, extraction, or summaries if it passes your evaluation set. Escalate when there is a specific reason, such as conflicting sources that warrant deeper analysis. Fetch missing evidence when the required facts are absent. Track escalation and retry rates because they can outweigh savings on the first call.</p>
+<p>For a workflow with tools, define maximum calls, retries, and output per tool. Return a summary and a reference when a tool produces a large result. Fetch the original details only when a subsequent decision needs them. Define what the workflow returns when it reaches its budget, such as the facts it verified and the evidence still missing. For reasoning models, allow headroom for internal reasoning and handle incomplete responses explicitly. <a href="https://developers.openai.com/api/docs/guides/reasoning">OpenAI reasoning guide</a>.</p>
+
+<h2 id="stacks">Choose technology by what the workflow needs</h2>
+<p>A useful starting combination is an existing data pipeline, a model endpoint for drafting, Git for version control, continuous integration for tests, and usage telemetry. Add search when the model needs to find evidence in a document collection.</p>
+<div class="table-wrap" role="region" aria-label="Technology choices by workflow need" tabindex="0">
+<table>
+  <thead><tr><th scope="col">Workflow need</th><th scope="col">Portable starting point</th><th scope="col">Examples</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Collect and calculate facts</th><td>Use the existing database, warehouse, scheduled worker, or data pipeline. Produce a small record with counts, thresholds, and source references.</td><td>SQL Server or PostgreSQL, a Python or Java worker, or an existing .NET service.</td></tr>
+    <tr><th scope="row">Find evidence</th><td>Start with exact identifiers or keyword search. Add semantic retrieval if it improves results on your evaluation set.</td><td>Database full-text search, PostgreSQL with pgvector, or a managed search service. <a href="https://github.com/pgvector/pgvector#hybrid-search">pgvector hybrid search</a>.</td></tr>
+    <tr><th scope="row">Draft the brief</th><td>Call an approved model endpoint through a small application interface. Set timeouts and per-task limits, and validate the returned fields.</td><td>A hosted model API, a private endpoint, or self-hosted inference.</td></tr>
+    <tr><th scope="row">Measure usage and reliability</th><td>Capture provider usage, call counts, latency, and review outcomes by workflow. Tag runs with the prompt and model versions used.</td><td>Application metrics, provider usage exports, or OpenTelemetry. <a href="https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-metrics/">OpenTelemetry GenAI conventions</a>.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="delivery">Build and evaluate changes with Git, Copilot, and CI</h2>
+<ol>
+  <li><strong>Version the workflow in Git.</strong> Keep application code, prompt templates, tool schemas, and evaluation cases together. Use synthetic or approved test fixtures so reviewers can reproduce results without relying on production holdings or feed files. <a href="https://git-scm.com/docs/git">Git documentation</a>.</li>
+  <li><strong>Use GitHub Copilot where it speeds up development.</strong> Ask it to draft parsers, test cases, and usage instrumentation. Keep changes small enough to review. Give the coding assistant the relevant files or issue context and verify the generated code against the workflow’s acceptance criteria. <a href="https://docs.github.com/en/copilot/get-started/about-github-copilot">GitHub Copilot documentation</a>.</li>
+  <li><strong>Run checks in CI.</strong> Use GitHub Actions or your existing CI platform to check parsing, reconciliation rules, and output schemas on each pull request. Run a bounded model evaluation on changes to prompts, retrieval, or routing. Compare it with the previous version on the same fixtures and check accepted briefs, input and output usage, and retries. <a href="https://docs.github.com/en/actions/get-started/understand-github-actions">GitHub Actions documentation</a>.</li>
+  <li><strong>Compare development and runtime costs.</strong> Track Copilot seats or other developer-tool charges and CI execution in the delivery budget. Track model calls, hosting or reserved capacity, retrieval, and human review in the workflow budget. When comparing complete options, allocate shared costs consistently and avoid counting the same charge twice.</li>
+</ol>
+
+<h2 id="buy">Compare infrastructure and licensing on the same workload</h2>
+<p>Use one pilot to compare the available commercial models. Estimate normal and month-end volumes, peak concurrency, and expected service hours. Run those assumptions through each quote at the same quality, latency, and operational control targets. Some contracts combine seats, consumption, and minimum commitments. Price the combination actually offered.</p>
+<div class="table-wrap" role="region" aria-label="Infrastructure and licensing decision" tabindex="0">
+<table>
+  <thead><tr><th scope="col">Buying option</th><th scope="col">What to measure in the pilot</th><th scope="col">What to check before committing</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Per-seat software</th><td>Active users, workflows completed per paid seat, and usage by team.</td><td>Whether automation and API usage are included, how seats can be reassigned, and capacity to reduce the seat count at renewal.</td></tr>
+    <tr><th scope="row">Metered API</th><td>Calls and actual spend per workflow, cache usage, retries, and normal versus peak demand.</td><td>Billable dimensions, rate limits, included allowances, and overage pricing.</td></tr>
+    <tr><th scope="row">Reserved or dedicated capacity</th><td>Sustained utilization, throughput, and tail latency at month-end or other peak periods.</td><td>Minimum commitments, overflow arrangements, and flexibility to resize or switch models.</td></tr>
+    <tr><th scope="row">Private or self-hosted deployment</th><td>Capacity utilization, operational effort, recovery testing, and the support burden.</td><td>Compute, redundancy, patching, model and software license rights, and support costs.</td></tr>
+  </tbody>
+</table>
+</div>
+<p>For each option, document approvals for data handling, retention, access controls, and traceability. Ask whether usage can be attributed to the relevant business unit or workflow. Include implementation, monitoring, and the human review that the workflow still requires in the cost comparison. <a href="https://www.finops.org/framework/capabilities/licensing-saas/">FinOps Foundation guidance on licensing and SaaS</a>.</p>
+
+<h2 id="evaluate">Evaluate cost per approved brief</h2>
+<p>Compare the baseline and revised workflow on the same set of cases. Include matching holdings, genuine reconciliation breaks, late files, and conflicting records. Define approval up front. A reviewer should be able to verify the portfolio, date, difference, and source records. If the evidence is incomplete, the brief should say what is needed to close the exception.</p>
+<p>Record token usage by workflow stage, tool calls, retries, escalation rate, and latency. Include model, retrieval, tools, allocated license and hosting costs, and analyst review. Divide the total cost across all attempts by the number of briefs that pass review. Compare that with the existing manual process using the same approval rules. Track that figure alongside the overall success rate and p95 latency so a change in quality or responsiveness remains visible.</p>
+<footer><p>Repeat the same evaluation when you change the model, retrieval settings, or commercial plan. A pilot gives procurement evidence to take into negotiations and gives operations a baseline to check again at renewal.</p></footer>
+</article>
+</main>
+</body>
+</html>
